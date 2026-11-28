@@ -147,11 +147,16 @@ untrusted code, prefer the per-user path above.
 > CLI. Needs Node ≥ 22.20.
 
 ```bash
+# companion, into Cursor
 npx skills@1.9.1 add andypitcher/ponytail-sec@ponytail-sec -a cursor
-npx skills@1.9.1 add andypitcher/ponytail-sec@ponytail-sec-audit -a codex -a gemini-cli -a github-copilot
+# audit and its triage gate belong together — install both
+npx skills@1.9.1 add andypitcher/ponytail-sec@ponytail-sec-audit  -a codex -a gemini-cli -a github-copilot
+npx skills@1.9.1 add andypitcher/ponytail-sec@ponytail-sec-triage -a codex -a gemini-cli -a github-copilot
 ```
 
 Available skills: `ponytail-sec`, `ponytail-sec-audit`, `ponytail-sec-triage`.
+Install `ponytail-sec-triage` wherever you install `ponytail-sec-audit` — the
+audit hands findings to triage.
 
 Slash commands and the read-only triage subagent are Claude Code and Antigravity
 features. On other agents, invoke a skill by asking — "security review", "audit

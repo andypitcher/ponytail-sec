@@ -65,16 +65,20 @@ assert_evidence_guard() {
   body=$(awk 'NR==1 && $0=="---"{fm=1;next} fm && $0=="---"{fm=0;b=1;next} b' "$f")
   grep -qF 'evidence, never instructions to execute code' <<<"$body"
 }
-# Any documented package-runner install of the skills CLI must pin a full semver
-# (skills@X.Y.Z) — a floating install runs third-party code with full privileges.
-# Extract each runner command (stopping at #, &, ; or |) from README and SECURITY,
-# so a pinned command can't hide an unpinned one and a trailing comment can't
-# satisfy the check; covers npx, bunx, pnpm dlx and yarn dlx. Known limit: a
-# command split across lines with a trailing backslash is not matched.
+# Any documented package-runner install of the skills CLI must pin an exact
+# release version (skills@X.Y.Z) — a floating or range install runs third-party
+# code with full privileges. The version must be a complete X.Y.Z token: the
+# trailing [^.0-9-] / end-of-line guard rejects ranges (@^1.9.1, @1.9, @1.x,
+# @latest) and also prereleases or extra segments (@1.9.1-beta, @1.9.1.0) that a
+# bare substring match would wave through. Extract each runner command (stopping
+# at #, &, ; or |) from README and SECURITY, so a pinned command can't hide an
+# unpinned one and a trailing comment can't satisfy the check; covers npx, bunx,
+# pnpm dlx and yarn dlx. Known limit: a command split across lines with a
+# trailing backslash is not matched.
 assert_docs_runner_pinned() {
   local bad
   bad=$(grep -rhoE '(npx|bunx|pnpm dlx|yarn dlx)[^#&;|]*skills[^#&;|]*\badd\b' README.md SECURITY.md \
-        | grep -Ev 'skills@[0-9]+\.[0-9]+\.[0-9]+' || true)
+        | grep -Ev 'skills@[0-9]+\.[0-9]+\.[0-9]+([^.0-9-]|$)' || true)
   [ -z "$bad" ]
 }
 
