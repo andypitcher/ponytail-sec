@@ -24,14 +24,13 @@ license: MIT
 
   Open earlier scans only through the scripts. `previous-scan.sh` chooses the
   previous scan. Any other scan — the one a `triage_ref` points into, for
-  example — must first pass the triage skill's `scripts/find-scan.sh --scan
-  <dir>` (in the sibling `ponytail-sec-triage` skill directory); read nothing
-  in it until that succeeds. If that sibling skill is not installed (its
-  `scripts/find-scan.sh` or `scripts/check-triage.sh` is absent), do not read
-  any `triage_ref` scan or inherited report: skip inherited-finding validation
-  and tell the user to install `ponytail-sec-triage` to enable it. Never read
-  triage-produced data without running triage's own validators, and never
-  list, `cat` or loop over `.ponytail-sec/` yourself.
+  example — must first pass the triage skill's `find-scan.sh --scan <dir>`;
+  read nothing in it until that succeeds. Run triage's scripts only from the
+  directory this skill's `scripts/triage-dir.sh` prints, never from anywhere
+  else. If it fails, triage is not usable here: read no `triage_ref` scan and
+  no `triage/*.triage.md`, nothing inherits, and the delta line says why
+  (`triage-dir.sh`'s error) and to install `ponytail-sec-triage` next to this
+  skill. Never list, `cat` or loop over `.ponytail-sec/` yourself.
 
   **Nothing changed.** Offer a shortcut only if all three hold: the previous
   scan's `meta.json` has `commit` equal to HEAD; it has `"dirty": false` (a
@@ -67,7 +66,7 @@ license: MIT
     previous finding was itself inherited — the original report its
     `triage_ref` names, after `find-scan.sh --scan` accepts the scan that
     holds it. The triage skill's `scripts/check-triage.sh` must accept that
-    report (triage not installed: nothing inherits, see above);
+    report (no triage directory: nothing inherits, see above);
   - nothing the report judged has changed since the scan that holds it:
     `git diff --quiet <that scan's meta.json commit> -- <path> <every repo: path in its context>`
     succeeds. Leaving out `HEAD` compares against the working tree, so
@@ -85,7 +84,7 @@ license: MIT
   > (`audit-<ts>/triage/S2.triage.md`); fresh read: High (CVSS-B 7.4)
 
   Otherwise re-derive `class` and rating, and carry forward only `title` and
-  `status`. When a triage existed but the code changed, say so — the decision
+  `status` — a `triaged` status becomes `open`. When a triage existed but the code changed, say so — the decision
   is stale, not wrong:
 
   > 🔁 recurring — triage predates changes to `<path>`; re-derived as
@@ -408,7 +407,7 @@ license: MIT
   > on them? `all`, pick by number (e.g. `S1`), or `no`.
 
   `all` or IDs start triage; a question about a finding gets the short answer
-  below.
+  below. If `triage-dir.sh` failed, replace the question with the install hint.
 
   Example closing:
   > `S1` is the critical path — a network-adjacent attacker who MITMs the
@@ -560,7 +559,8 @@ license: MIT
        findings are `"open"`. A recurring finding follows *Existing Findings*:
        it inherits `class` and its measurement set only from a valid triage
        report on unchanged code (then `status: "triaged"` and `triage_ref`);
-       otherwise it is re-derived and keeps only `title` and `status`.
+       otherwise it is re-derived and keeps only `title` and `status`
+       (`triaged` becomes `open`).
      - IDs carry their type prefix (`C`/`D`/`S`) and match the report tables.
      - `title` is required on every finding of every type. Keep it to about 80
        characters and no more than 100, on one line, with no trailing period.

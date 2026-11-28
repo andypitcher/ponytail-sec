@@ -217,6 +217,20 @@ else bad "nothing written outside" "$(find "$WORK/out2" -mindepth 1)"; fi
 rm "$P/triage/index.json"
 expect "list-findings prints id, title and location" 0 "S1 · hardening · Debug endpoint always on · cmd/main.go:10 · triaged yes" -- "$T/list-findings.sh" --scan "$S"
 
+echo "== triage-dir.sh"
+R=$(new_repo); cd "$R" || exit 1
+expect "sibling triage next to audit is found" 0 "ponytail-sec-triage/scripts$" -- "$A/triage-dir.sh"
+I="$WORK/inst"; mkdir -p "$I"; cp -R "$ROOT/skills/ponytail-sec-audit" "$I/"
+expect "audit installed alone: not installed" 1 "not installed" -- "$I/ponytail-sec-audit/scripts/triage-dir.sh"
+mkdir -p "$I/ponytail-sec-triage/scripts"; cp "$T/find-scan.sh" "$I/ponytail-sec-triage/scripts/"
+expect "check-triage.sh missing: rejected" 1 "check-triage.sh missing" -- "$I/ponytail-sec-audit/scripts/triage-dir.sh"
+rm -rf "$I/ponytail-sec-triage"
+mkdir -p .agents/skills; cp -R "$ROOT/skills/ponytail-sec-triage" .agents/skills/
+ln -s "$R/.agents/skills/ponytail-sec-triage" "$I/ponytail-sec-triage"
+expect "sibling resolving into the repo: rejected" 1 "inside the repo" -- "$I/ponytail-sec-audit/scripts/triage-dir.sh"
+cp -R "$ROOT/skills/ponytail-sec-audit" .agents/skills/
+expect "both installed inside the repo: rejected" 1 "inside the repo" -- .agents/skills/ponytail-sec-audit/scripts/triage-dir.sh
+
 echo
 echo "scripts-test: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

@@ -34,7 +34,7 @@ Instead, please report them privately using [GitHub's Private Vulnerability Repo
 | **Runs on install** | Nothing. No hooks, no MCP or LSP servers, no telemetry. |
 | **Reads** | Repository files. |
 | **Writes** | `/ponytail-sec-audit` and `/ponytail-sec-triage` write only under `.ponytail-sec/`. `/ponytail-sec` and the Dockerfile and Kubernetes checks write nothing. |
-| **Runs** | Nothing when a skill loads. Audit: its bundled `previous-scan.sh`, the triage skill's `find-scan.sh` and `check-triage.sh` (to validate earlier triage reports), `git`, `jq`, `date`, `mkdir`, `mktemp`, `sha256sum`/`shasum`, and `ccusage --offline` only if already installed. Triage: its bundled bash + jq scripts, `gh api` for published advisories only if `gh` is already installed, and evidence commands only after you approve them. Nothing is installed or fetched-and-run. |
+| **Runs** | Nothing when a skill loads. Audit: its bundled `previous-scan.sh` and `triage-dir.sh`, and the triage skill's `find-scan.sh` and `check-triage.sh` (to validate earlier triage reports; only from an install outside the audited repo), `git`, `jq`, `date`, `mkdir`, `mktemp`, `sha256sum`/`shasum`, and `ccusage --offline` only if already installed. Triage: its bundled bash + jq scripts, `gh api` for published advisories only if `gh` is already installed, and evidence commands only after you approve them. Nothing is installed or fetched-and-run. |
 | **Network** | Dependency lookups in Pass 2 (package name, version and generic terms only, on registry, deps.dev, OpenSSF Scorecard and source-host pages) and, in triage, the repository's published advisories via `gh`. Repository content, file contents, environment variables and secrets are never sent. |
 
 ## OWASP Top 10 for LLM Applications (2025)
@@ -94,7 +94,7 @@ Claude Code enforces permissions through your settings; a plugin cannot. To run 
 }
 ```
 
-- The plugin's own scripts (`previous-scan.sh`, `find-scan.sh`, `check-triage.sh`, `build-index.sh` and the other triage scripts) run through Bash, so you are asked before each one. Approve those plugin paths; don't answer "always allow" for Bash in general.
+- The plugin's own scripts (`previous-scan.sh`, `triage-dir.sh`, `find-scan.sh`, `check-triage.sh`, `build-index.sh` and the other triage scripts) run through Bash, so you are asked before each one. Approve those plugin paths; don't answer "always allow" for Bash in general.
 - `Read` rules also cover Grep and Glob when they target a matching file, but a search of the whole repository can still return lines from a committed secret file without asking. The skills report a secret only by location, type and at most its last 4 characters.
 - CVSS scores are checked with `cvss_calculator` only if it is already installed; otherwise reports mark them as not checked. For computed scores, install it yourself once (`pipx install cvss==3.6`). The skills never install it.
 - Secret files in the audited repository are `ask`, not `deny`: a committed `.env` or private key is a finding the audit should report, so approve the read when it comes up. Your own credentials under `~` stay denied.
