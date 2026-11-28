@@ -156,7 +156,9 @@ npx skills@1.9.1 add andypitcher/ponytail-sec@ponytail-sec-triage -a codex -a ge
 
 Available skills: `ponytail-sec`, `ponytail-sec-audit`, `ponytail-sec-triage`.
 Install `ponytail-sec-triage` wherever you install `ponytail-sec-audit` — the
-audit hands findings to triage.
+audit hands findings to triage and uses its validators to carry earlier triage
+decisions across re-scans. Without it the audit still runs, but re-scores every
+recurring finding from scratch.
 
 Slash commands and the read-only triage subagent are Claude Code and Antigravity
 features. On other agents, invoke a skill by asking — "security review", "audit

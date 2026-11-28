@@ -26,8 +26,12 @@ license: MIT
   previous scan. Any other scan — the one a `triage_ref` points into, for
   example — must first pass the triage skill's `scripts/find-scan.sh --scan
   <dir>` (in the sibling `ponytail-sec-triage` skill directory); read nothing
-  in it until that succeeds. Never list, `cat` or loop over `.ponytail-sec/`
-  yourself.
+  in it until that succeeds. If that sibling skill is not installed (its
+  `scripts/find-scan.sh` or `scripts/check-triage.sh` is absent), do not read
+  any `triage_ref` scan or inherited report: skip inherited-finding validation
+  and tell the user to install `ponytail-sec-triage` to enable it. Never read
+  triage-produced data without running triage's own validators, and never
+  list, `cat` or loop over `.ponytail-sec/` yourself.
 
   **Nothing changed.** Offer a shortcut only if all three hold: the previous
   scan's `meta.json` has `commit` equal to HEAD; it has `"dirty": false` (a
@@ -63,7 +67,7 @@ license: MIT
     previous finding was itself inherited — the original report its
     `triage_ref` names, after `find-scan.sh --scan` accepts the scan that
     holds it. The triage skill's `scripts/check-triage.sh` must accept that
-    report;
+    report (triage not installed: nothing inherits, see above);
   - nothing the report judged has changed since the scan that holds it:
     `git diff --quiet <that scan's meta.json commit> -- <path> <every repo: path in its context>`
     succeeds. Leaving out `HEAD` compares against the working tree, so
