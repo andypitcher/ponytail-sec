@@ -7,3 +7,15 @@ updates:
     # Wait 7 days after a release before proposing it.
     cooldown:
       default-days: 7
+  - package-ecosystem: "npm"
+    directory: "/tests/npx-smoke"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+  - package-ecosystem: "docker"
+    directory: "/tests"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
