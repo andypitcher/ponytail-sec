@@ -118,20 +118,19 @@ Continue only if it printed `commit OK`. Then replace (never merge into) any
 existing copy in your per-user skills directory:
 
 ```bash
-dest=~/.cursor/skills   # Gemini CLI: ~/.gemini/skills · GitHub Copilot: ~/.copilot/skills
+dest=~/.cursor/skills   # Codex CLI: ~/.agents/skills · Gemini CLI: ~/.gemini/skills · GitHub Copilot: ~/.copilot/skills
 mkdir -p "$dest"
 for s in ponytail-sec ponytail-sec-audit ponytail-sec-triage; do
   rm -rf "${dest:?}/$s" && cp -r "$d/skills/$s" "$dest/"
 done
 ```
 
-Codex CLI reads the per-project directory described next.
-
 A per-project `.agents/skills/` directory is read by all these agents too — but
 **a hostile repo under audit can ship its own `.agents/skills/ponytail-sec/`**.
 If you use the project directory, create it fresh (`rm -rf
-.agents/skills/ponytail-sec` first) and never merge into an existing one. For
-untrusted code, prefer the per-user path above.
+.agents/skills/ponytail-sec` first) and never merge into an existing one. The
+audit won't reuse earlier triage decisions from a project-directory install.
+For untrusted code, prefer the per-user path above.
 
 ### Quick install with npx (any agent)
 
