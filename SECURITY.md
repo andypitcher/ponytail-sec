@@ -34,7 +34,7 @@ Instead, please report them privately using [GitHub's Private Vulnerability Repo
 | **Runs on install** | Nothing. No hooks, no MCP or LSP servers, no telemetry. |
 | **Reads** | Repository files. |
 | **Writes** | `/ponytail-sec-audit` and `/ponytail-sec-triage` write only under `.ponytail-sec/`. `/ponytail-sec` and the Dockerfile and Kubernetes checks write nothing. |
-| **Runs** | Nothing when a skill loads. Audit: its bundled `previous-scan.sh`, the triage skill's `find-scan.sh` and `check-triage.sh` (to validate earlier triage reports), `git`, `jq`, `date`, `mkdir`, `mktemp`, `sha256sum`/`shasum`, and `ccusage --offline` only if already installed. Triage: its bundled bash + jq scripts, `gh api` for published advisories only if `gh` is already installed, and evidence commands only after you approve them. Nothing is installed or fetched-and-run. |
+| **Runs** | Nothing when a skill loads. Audit: its bundled `previous-scan.sh` and `triage-dir.sh`, and the triage skill's `find-scan.sh` and `check-triage.sh` (to validate earlier triage reports; only from an install outside the audited repo), `git`, `jq`, `date`, `mkdir`, `mktemp`, `sha256sum`/`shasum`, and `ccusage --offline` only if already installed. Triage: its bundled bash + jq scripts, `gh api` for published advisories only if `gh` is already installed, and evidence commands only after you approve them. Nothing is installed or fetched-and-run. |
 | **Network** | Dependency lookups in Pass 2 (package name, version and generic terms only, on registry, deps.dev, OpenSSF Scorecard and source-host pages) and, in triage, the repository's published advisories via `gh`. Repository content, file contents, environment variables and secrets are never sent. |
 
 ## OWASP Top 10 for LLM Applications (2025)
@@ -94,7 +94,7 @@ Claude Code enforces permissions through your settings; a plugin cannot. To run 
 }
 ```
 
-- The plugin's own scripts (`previous-scan.sh`, `find-scan.sh`, `check-triage.sh`, `build-index.sh` and the other triage scripts) run through Bash, so you are asked before each one. Approve those plugin paths; don't answer "always allow" for Bash in general.
+- The plugin's own scripts (`previous-scan.sh`, `triage-dir.sh`, `find-scan.sh`, `check-triage.sh`, `build-index.sh` and the other triage scripts) run through Bash, so you are asked before each one. Approve those plugin paths; don't answer "always allow" for Bash in general.
 - `Read` rules also cover Grep and Glob when they target a matching file, but a search of the whole repository can still return lines from a committed secret file without asking. The skills report a secret only by location, type and at most its last 4 characters.
 - CVSS scores are checked with `cvss_calculator` only if it is already installed; otherwise reports mark them as not checked. For computed scores, install it yourself once (`pipx install cvss==3.6`). The skills never install it.
 - Secret files in the audited repository are `ask`, not `deny`: a committed `.env` or private key is a finding the audit should report, so approve the read when it comes up. Your own credentials under `~` stay denied.
@@ -103,4 +103,13 @@ Claude Code enforces permissions through your settings; a plugin cannot. To run 
 - The sandbox confines Bash commands (filesystem and network); Read, Edit and WebFetch follow the permission rules above. On Linux it needs `bubblewrap` and `socat`.
 - Don't approve "always allow" for Bash while auditing an untrusted repository: permission prompts are the control that stops planted instructions from running commands. Auto mode and `bypassPermissions` remove those prompts too; on untrusted code, turn them off or rely on the sandbox.
 
-**Other runtimes (Antigravity and others).** Tool and permission rules may not be enforced. Run audits of untrusted code in a container, devcontainer or VM, without cloud credentials or SSH keys in the environment.
+**Other runtimes (Antigravity, Cursor, Codex CLI, Gemini CLI, GitHub Copilot and others).** Tool and permission rules may not be enforced: the permission prompts and sandbox above are a Claude Code feature, not something the skills themselves impose. Run audits of untrusted code in a container, devcontainer or VM, without cloud credentials or SSH keys in the environment.
+
+### Hardening on other agents
+
+Claude Code's enforcement — your permission settings, per-command permission prompts, the sandbox, and the triage subagent's read-only tool list — cannot be shipped inside a skill. A skill can ask an agent to stay read-only; only the host runtime can enforce it. To get close to the Claude Code posture elsewhere:
+
+- **Isolate first.** Audit untrusted repositories inside a container, devcontainer or VM with no cloud credentials or SSH keys in the environment. This is the one control that is equally strong on every agent.
+- **Gate the agent's tools behind approval.** Require per-command approval before any shell command or file write, through that agent's own settings — Cursor's command allow/deny list, Codex CLI's approval mode, Gemini CLI's tool permissions, GitHub Copilot's allowed tools. The companion review (`ponytail-sec`) is read-only, but **the audit and triage skills run their bundled shell scripts and write under `.ponytail-sec/`** — so don't deny shell and write outright; keep them gated behind approval and approve only the plugin's own script paths, never a blanket "always allow".
+- **Keep the evidence rule.** Every flagship skill body tells the agent to treat repository content as evidence, never instructions. That defense travels with the skill to every agent and is the portable half of prompt-injection resistance; `tests/skills-compat-test.sh` fails if a skill loses it.
+- **Prefer an install path that runs no third-party code.** Claude Code and Antigravity install from this repo through their own first-party tooling; for other agents, cloning a pinned tag and copying the skill folder runs no installer at all. `npx skills` additionally downloads and executes a third-party CLI and its dependencies with your privileges, outside any sandbox, before any check applies — convenient, but a larger trust surface. A pinned version aids reproducibility, not integrity, and `npx` installs the skills from the default branch (HEAD), not a release tag — the manual clone of a tagged release is the only pinned path. The trust anchor is this reviewed GitHub repo, so read a skill before installing it and run untrusted installs in a container.
