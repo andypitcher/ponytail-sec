@@ -37,6 +37,41 @@ Instead, please report them privately using [GitHub's Private Vulnerability Repo
 | **Runs** | Nothing when a skill loads. Audit: its bundled `previous-scan.sh` and `triage-dir.sh`, and the triage skill's `find-scan.sh` and `check-triage.sh` (to validate earlier triage reports; only from an install outside the audited repo), `git`, `jq`, `date`, `mkdir`, `mktemp`, `sha256sum`/`shasum`, and `ccusage --offline` only if already installed. Triage: its bundled bash + jq scripts, `gh api` for published advisories only if `gh` is already installed, and evidence commands only after you approve them. Nothing is installed or fetched-and-run. |
 | **Network** | Dependency lookups in Pass 2 (package name, version and generic terms only, on registry, deps.dev, OpenSSF Scorecard and source-host pages) and, in triage, the repository's published advisories via `gh`. Repository content, file contents, environment variables and secrets are never sent. |
 
+## What's in the repository
+
+The skills have no dependencies. Everything outside `skills/`, `agents/`,
+`commands/` and the two manifests is tooling for this repository, and none of
+it runs on an install. The Claude Code and Antigravity plugin installs copy the
+whole repository into the agent's plugin cache, but only the parts marked
+*loaded* are read by the agent; the npx install and the manual install copy
+only `skills/<name>/`.
+
+```text
+skills/<name>/          loaded   SKILL.md + bash/jq scripts the skill runs
+agents/  commands/      loaded   read-only triage subagent, slash commands
+.claude-plugin/  plugin.json     manifests (Claude Code, Antigravity)
+examples/  assets/      docs     sample reports, logo
+.github/                CI       workflows, skill-guard.py, Dependabot
+tests/                  CI/dev   test suites, run in a container
+  Dockerfile                     test images, bases pinned by digest
+  in-container.sh                runs the tests: no network, no caps, non-root
+  npx-smoke/                     pinned skills CLI for the npx install test
+```
+
+### Why there is a `package-lock.json`
+
+`tests/npx-smoke/package-lock.json` pins the third-party
+[`skills`](https://www.npmjs.com/package/skills) CLI, the tool behind the
+README's npx install, so CI can test that install the way users
+run it. It is test-only: no skill uses it and no install ships it. A lockfile
+is the safe way to hold that dependency; without one, npm resolves version
+ranges to whatever is newest at build time. The controls:
+
+- every entry must carry a sha512 hash and an npmjs.org URL, or the image build fails;
+- `npm ci --ignore-scripts`: exact versions, no install-time scripts;
+- the test runs with no network, a read-only root, no capabilities and a non-root user;
+- Dependabot proposes updates after a 7-day cooldown, reviewed like any change.
+
 ## OWASP Top 10 for LLM Applications (2025)
 
 | Risk | Applies? | Control | Residual risk |

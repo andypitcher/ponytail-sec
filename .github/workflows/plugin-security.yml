@@ -79,3 +79,20 @@ jobs:
 
       - name: "Validate Antigravity plugin"
         run: agy plugin validate .
+
+  npx-install-smoke:
+    name: npx skills install (Cursor, Codex, Gemini CLI, Copilot)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: "Checkout code"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Builds the digest-pinned npx image (lockfile integrity gate, npm ci
+      # --ignore-scripts), then installs offline with no network, no caps.
+      - name: "Install skills with npx skills and check placement"
+        run: bash tests/in-container.sh --npx
