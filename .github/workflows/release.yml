@@ -1,0 +1,217 @@
+name: Release
+
+# Attaches signed assets to a published release:
+#   ponytail-sec-<tag>.tar.gz (+ .sha256)  git archive of the tag
+#   plugin.oms.sig                         OMS signature over the whole tree
+#   <name>.skill.oms.sig                   OMS signature over skills/<name>/
+#   attestations.intoto.jsonl              SLSA v1 provenance for all of the above
+#                                          (also in the repo's GitHub attestations)
+# Backfill an older release with workflow_dispatch from main; those assets are
+# signed with the main workflow ref (see SECURITY.md).
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release tag to sign, eg v0.2.9"
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: build
+    # A dispatch from another branch would sign with an identity users don't
+    # trust; refuse it rather than publish assets that fail verification.
+    if: github.event_name == 'release' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - name: Validate tag
+        id: tag
+        env:
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::bad tag: $TAG"; exit 1; }
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: refs/tags/${{ steps.tag.outputs.tag }}
+          fetch-depth: 0  # full history for the main check below
+          persist-credentials: false
+
+      # Sign only what reached main: a tag on an unmerged commit would get the
+      # same signer identity as a reviewed release. On `release` the workflow
+      # runs from the tag, so a tag ruleset on v* is the control there.
+      - name: Require the tag to be on main
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          git merge-base --is-ancestor HEAD origin/main \
+            || { echo "::error::$TAG is not on main"; exit 1; }
+
+      # git archive takes tracked files only: nothing untracked or generated.
+      - name: Archive
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          mkdir dist
+          git archive --format=tar.gz --prefix="ponytail-sec-$TAG/" \
+            -o "dist/ponytail-sec-$TAG.tar.gz" HEAD
+          (cd dist && sha256sum "ponytail-sec-$TAG.tar.gz" > "ponytail-sec-$TAG.tar.gz.sha256")
+          git rev-parse HEAD
+          cat "dist/ponytail-sec-$TAG.tar.gz.sha256"
+
+      - name: Upload archive
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 5
+
+  # Signing gets its own job so the Sigstore OIDC identity (id-token: write)
+  # is held only by steps that sign: build never sees it, and this job runs
+  # nothing from the tag, it only reads the archive build produced.
+  sign:
+    name: sign
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write  # Sigstore keyless signing
+    steps:
+      # Only the hash-pinned lock file, from the workflow's own commit.
+      - name: Checkout lock file
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          sparse-checkout: .github/requirements-release.txt
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Install model-signing
+        run: |
+          python3 -m venv "$RUNNER_TEMP/oms"
+          "$RUNNER_TEMP/oms/bin/pip" install --require-hashes --only-binary :all: \
+            -r .github/requirements-release.txt
+
+      - name: Download archive
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: dist
+          path: dist
+
+      # --no-ignore-git-paths: sign .github/ and .gitignore too; by default
+      # model-signing leaves them out. Users verify the folder they install:
+      # a clone of the tag (whole tree) or a copied skills/<name>/.
+      - name: Sign
+        env:
+          TAG: ${{ needs.build.outputs.tag }}
+        run: |
+          oms="$RUNNER_TEMP/oms/bin/model_signing"
+          tree="$RUNNER_TEMP/ponytail-sec-$TAG"
+          tar -xzf "dist/ponytail-sec-$TAG.tar.gz" -C "$RUNNER_TEMP"
+          mkdir sigs
+          "$oms" sign sigstore "$tree" --use_ambient_credentials \
+            --no-ignore-git-paths --signature sigs/plugin.oms.sig
+          for d in "$tree"/skills/*/; do
+            name=$(basename "$d")
+            "$oms" sign sigstore "$d" --use_ambient_credentials \
+              --no-ignore-git-paths --signature "sigs/$name.skill.oms.sig"
+          done
+          ls -l sigs
+
+      - name: Upload signatures
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: signatures
+          path: sigs/
+          if-no-files-found: error
+          retention-days: 5
+
+  # SLSA v1 provenance (GitHub artifact attestations) over the tarball and
+  # every signature. Its own job: the PyPI code in sign never shares the
+  # identity that signs the provenance.
+  attest:
+    name: attest
+    needs: [build, sign]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      id-token: write      # Sigstore keyless signing
+      attestations: write  # store it in the repo's attestations
+    steps:
+      - name: Download archive
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: dist
+          path: subjects
+
+      - name: Download signatures
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: signatures
+          path: subjects
+
+      - name: Attest
+        id: attest
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6  # v4.2.2
+        with:
+          subject-path: |
+            subjects/*.tar.gz
+            subjects/*.oms.sig
+
+      # One JSON document per line, the name Scorecard looks for.
+      - name: Rename bundle
+        env:
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: |
+          mkdir attestation
+          jq -c . "$BUNDLE" > attestation/attestations.intoto.jsonl
+
+      - name: Upload attestation
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: attestation
+          path: attestation/
+          if-no-files-found: error
+          retention-days: 5
+
+  publish:
+    name: publish
+    needs: [build, attest]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write  # gh release upload
+    steps:
+      # All of this run's artifacts: dist, signatures, attestation.
+      - name: Download assets
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          path: assets
+          merge-multiple: true
+
+      - name: Upload to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.build.outputs.tag }}
+        run: |
+          cd assets
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber \
+            "ponytail-sec-$TAG.tar.gz" "ponytail-sec-$TAG.tar.gz.sha256" \
+            ./*.oms.sig attestations.intoto.jsonl

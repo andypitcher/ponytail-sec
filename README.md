@@ -125,6 +125,38 @@ for s in ponytail-sec ponytail-sec-audit ponytail-sec-triage; do
 done
 ```
 
+#### Verify a release
+
+Releases from v0.2.5 carry signatures from this repository's `release.yml`
+workflow (keyless Sigstore). A valid signature proves the files are the ones CI
+signed for that tag, from this repository. It does **not** prove a skill is
+safe: still review it. v0.2.5–v0.2.9 were signed after publishing, from `main`;
+later releases are signed from their tag (`@refs/tags/<tag>`).
+
+```bash
+# in a venv: install model-signing from the repo's hash-pinned lock file
+pip install --require-hashes --only-binary :all: \
+  -r https://raw.githubusercontent.com/andypitcher/ponytail-sec/main/.github/requirements-release.txt
+tag=v0.2.9; base=https://github.com/andypitcher/ponytail-sec/releases/download/$tag
+id=https://github.com/andypitcher/ponytail-sec/.github/workflows/release.yml@refs/heads/main
+curl -fsSLO "$base/plugin.oms.sig"
+# the whole clone; for one copied skill use "$dest/<name>" and <name>.skill.oms.sig, without --ignore-paths
+model_signing verify sigstore "$d" --signature plugin.oms.sig \
+  --no-ignore-git-paths --ignore-paths "$d/.git" \
+  --identity "$id" --identity_provider https://token.actions.githubusercontent.com
+```
+
+Don't add `--ignore_unsigned_files`: it would accept files planted in the
+folder. The tarball has SLSA v1 provenance (GitHub artifact attestations),
+checked with the [GitHub CLI](https://cli.github.com/):
+
+```bash
+curl -fsSLO "$base/ponytail-sec-$tag.tar.gz"
+gh attestation verify "ponytail-sec-$tag.tar.gz" --repo andypitcher/ponytail-sec \
+  --cert-identity "$id"   # the same exact identity as above
+# to check the release asset instead of GitHub's copy: add --bundle attestations.intoto.jsonl
+```
+
 A per-project `.agents/skills/` directory is read by all these agents too — but
 **a hostile repo under audit can ship its own `.agents/skills/ponytail-sec/`**.
 If you use the project directory, create it fresh (`rm -rf
