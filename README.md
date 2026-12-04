@@ -127,38 +127,37 @@ done
 
 #### Verify a release
 
-Every release is immutable: once published, its tag and files can't change.
-GitHub signs that, for any version (`gh release verify v0.2.9`).
-
-Releases published after v0.2.9 also carry signatures from this repository's
-`release.yml` workflow (keyless Sigstore), for the clone, each skill folder and
-the tarball. A valid signature proves the files are the ones CI signed for that
-tag, from this repository. It does **not** prove a skill is safe: still review it.
+Every release is immutable: once published, its tag and files can't change, and
+GitHub signs a release attestation. To check that the clone above is that
+release, compare the tag the attestation names with the tag in the clone:
 
 ```bash
-# in a venv: install model-signing from the repo's hash-pinned lock file
-pip install --require-hashes --only-binary :all: \
-  -r https://raw.githubusercontent.com/andypitcher/ponytail-sec/main/.github/requirements-release.txt
-tag=vX.Y.Z   # the release you cloned into "$d"
-base=https://github.com/andypitcher/ponytail-sec/releases/download/$tag
-id=https://github.com/andypitcher/ponytail-sec/.github/workflows/release.yml@refs/tags/$tag
-curl -fsSLO "$base/plugin.oms.sig"
-# the whole clone; for one copied skill use "$dest/<name>" and <name>.skill.oms.sig, without --ignore-paths
-model_signing verify sigstore "$d" --signature plugin.oms.sig \
-  --no-ignore-git-paths --ignore-paths "$d/.git" \
-  --identity "$id" --identity_provider https://token.actions.githubusercontent.com
+tag=v0.2.9
+gh release verify "$tag" -R andypitcher/ponytail-sec   # prints the tag's sha1
+git -C "$d" rev-parse "refs/tags/$tag"                 # must print the same sha1
 ```
 
-Don't add `--ignore_unsigned_files`: it would accept files planted in the
-folder. The tarball has SLSA v1 provenance (GitHub artifact attestations),
-checked with the [GitHub CLI](https://cli.github.com/):
+Releases published after v0.2.9 also carry files built and attested by this
+repository's `release.yml`: the tarball, `SHA256SUMS` (every file of the
+release) and SLSA provenance. This proves the files are the ones CI built from
+that tag; it does **not** prove a skill is safe: still review it.
 
 ```bash
-curl -fsSLO "$base/ponytail-sec-$tag.tar.gz"
-gh attestation verify "ponytail-sec-$tag.tar.gz" --repo andypitcher/ponytail-sec \
-  --cert-identity "$id"   # the same exact identity as above
-# to check the release asset instead of GitHub's copy: add --bundle attestations.intoto.jsonl
+tag=vX.Y.Z; base=https://github.com/andypitcher/ponytail-sec/releases/download/$tag
+curl -fsSLO "$base/SHA256SUMS"
+gh release verify-asset "$tag" SHA256SUMS -R andypitcher/ponytail-sec
+gh attestation verify SHA256SUMS -R andypitcher/ponytail-sec \
+  --cert-identity "https://github.com/andypitcher/ponytail-sec/.github/workflows/release.yml@refs/tags/$tag"
+# a copied skill, any time later: every file matches, none missing, none added
+dest=~/.cursor/skills   # the skills dir you copied into
+s=ponytail-sec sums=$PWD/SHA256SUMS
+(cd "$dest/$s" && sed -n "s#  skills/$s/#  #p" "$sums" | sha256sum -c --quiet) &&
+  [ "$(find "$dest/$s" -type f | wc -l)" -eq "$(grep -c "  skills/$s/" "$sums")" ] &&
+  echo "skill OK" || echo "SKILL MODIFIED: do not use"
 ```
+
+On macOS, use `shasum -a 256 -c --quiet` for `sha256sum -c --quiet`. The tarball checks the
+same way: `gh release verify-asset "$tag" "ponytail-sec-$tag.tar.gz"`.
 
 A per-project `.agents/skills/` directory is read by all these agents too — but
 **a hostile repo under audit can ship its own `.agents/skills/ponytail-sec/`**.
