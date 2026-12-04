@@ -75,7 +75,8 @@ ranges to whatever is newest at build time. The controls:
 - every entry must carry a sha512 hash and an npmjs.org URL, or the image build fails;
 - `npm ci --ignore-scripts`: exact versions, no install-time scripts;
 - the test runs with no network, a read-only root, no capabilities and a non-root user;
-- Dependabot proposes updates after a 7-day cooldown, reviewed like any change.
+- Dependabot proposes updates after a 7-day cooldown, reviewed like any change;
+- `overrides` forces `tar` 8: the CLI still asks for `tar` 7, whose advisories are fixed only in 8. Remove the override once the CLI requires `tar` 8 itself.
 
 ## OWASP Top 10 for LLM Applications (2025)
 
