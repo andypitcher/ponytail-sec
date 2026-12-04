@@ -127,18 +127,21 @@ done
 
 #### Verify a release
 
-Releases from v0.2.5 carry signatures from this repository's `release.yml`
-workflow (keyless Sigstore). A valid signature proves the files are the ones CI
-signed for that tag, from this repository. It does **not** prove a skill is
-safe: still review it. v0.2.5–v0.2.9 were signed after publishing, from `main`;
-later releases are signed from their tag (`@refs/tags/<tag>`).
+Every release is immutable: once published, its tag and files can't change.
+GitHub signs that, for any version (`gh release verify v0.2.9`).
+
+Releases published after v0.2.9 also carry signatures from this repository's
+`release.yml` workflow (keyless Sigstore), for the clone, each skill folder and
+the tarball. A valid signature proves the files are the ones CI signed for that
+tag, from this repository. It does **not** prove a skill is safe: still review it.
 
 ```bash
 # in a venv: install model-signing from the repo's hash-pinned lock file
 pip install --require-hashes --only-binary :all: \
   -r https://raw.githubusercontent.com/andypitcher/ponytail-sec/main/.github/requirements-release.txt
-tag=v0.2.9; base=https://github.com/andypitcher/ponytail-sec/releases/download/$tag
-id=https://github.com/andypitcher/ponytail-sec/.github/workflows/release.yml@refs/heads/main
+tag=vX.Y.Z   # the release you cloned into "$d"
+base=https://github.com/andypitcher/ponytail-sec/releases/download/$tag
+id=https://github.com/andypitcher/ponytail-sec/.github/workflows/release.yml@refs/tags/$tag
 curl -fsSLO "$base/plugin.oms.sig"
 # the whole clone; for one copied skill use "$dest/<name>" and <name>.skill.oms.sig, without --ignore-paths
 model_signing verify sigstore "$d" --signature plugin.oms.sig \
@@ -155,7 +158,6 @@ curl -fsSLO "$base/ponytail-sec-$tag.tar.gz"
 gh attestation verify "ponytail-sec-$tag.tar.gz" --repo andypitcher/ponytail-sec \
   --cert-identity "$id"   # the same exact identity as above
 # to check the release asset instead of GitHub's copy: add --bundle attestations.intoto.jsonl
-gunzip -c "ponytail-sec-$tag.tar.gz" | git get-tar-commit-id   # must print the release commit
 ```
 
 A per-project `.agents/skills/` directory is read by all these agents too — but

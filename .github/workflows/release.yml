@@ -1,36 +1,27 @@
 name: Release
 
-# Attaches signed assets to a published release:
+# Pushing a vX.Y.Z tag creates a draft release with signed files:
 #   ponytail-sec-<tag>.tar.gz (+ .sha256)  git archive of the tag
 #   plugin.oms.sig                         OMS signature over the whole tree
 #   <name>.skill.oms.sig                   OMS signature over skills/<name>/
 #   attestations.intoto.jsonl              SLSA v1 provenance for all of the above
 #                                          (also in the repo's GitHub attestations)
-# Backfill an older release with workflow_dispatch from main; those assets are
-# signed with the main workflow ref (see SECURITY.md).
+# Edit the notes and publish the draft by hand. Releases are immutable: once
+# published, nothing can be added or changed, so the files go in first.
 
 on:
-  release:
-    types: [published]
-  workflow_dispatch:
-    inputs:
-      tag:
-        description: "Existing release tag to sign, eg v0.2.9"
-        required: true
-        type: string
+  push:
+    tags: ["v*"]
 
 permissions: {}
 
 concurrency:
-  group: release-${{ github.event.release.tag_name || inputs.tag }}
+  group: release-${{ github.ref_name }}
   cancel-in-progress: false
 
 jobs:
   build:
     name: build
-    # A dispatch from another branch would sign with an identity users don't
-    # trust; refuse it rather than publish assets that fail verification.
-    if: github.event_name == 'release' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -42,7 +33,7 @@ jobs:
       - name: Validate tag
         id: tag
         env:
-          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+          TAG: ${{ github.ref_name }}
         run: |
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::bad tag: $TAG"; exit 1; }
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
@@ -54,9 +45,8 @@ jobs:
           fetch-depth: 0  # full history for the main check below
           persist-credentials: false
 
-      # Sign only what reached main: a tag on an unmerged commit would get the
-      # same signer identity as a reviewed release. On `release` the workflow
-      # runs from the tag, so a tag ruleset on v* is the control there.
+      # Sign only what reached main. The workflow runs from the tag's own copy,
+      # so this catches mistakes; the v* tag ruleset is the real control.
       - name: Require the tag to be on main
         env:
           TAG: ${{ steps.tag.outputs.tag }}
@@ -205,14 +195,15 @@ jobs:
           retention-days: 5
 
   # Same rule: by ID, one directory each, and only the files meant for the
-  # release from each producer.
+  # release from each producer. A re-run fails if the draft already exists:
+  # delete the draft first.
   publish:
     name: publish
     needs: [build, sign, attest]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
-      contents: write  # gh release upload
+      contents: write  # create the draft release
     steps:
       - name: Download archive
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
@@ -232,11 +223,12 @@ jobs:
           artifact-ids: ${{ needs.attest.outputs.attestation-id }}
           path: attestation
 
-      - name: Upload to release
+      - name: Create draft release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.build.outputs.tag }}
         run: |
-          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber \
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft \
+            --verify-tag --title "$TAG" --generate-notes \
             "dist/ponytail-sec-$TAG.tar.gz" "dist/ponytail-sec-$TAG.tar.gz.sha256" \
             sigs/*.oms.sig attestation/attestations.intoto.jsonl
