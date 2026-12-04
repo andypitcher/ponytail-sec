@@ -155,6 +155,7 @@ curl -fsSLO "$base/ponytail-sec-$tag.tar.gz"
 gh attestation verify "ponytail-sec-$tag.tar.gz" --repo andypitcher/ponytail-sec \
   --cert-identity "$id"   # the same exact identity as above
 # to check the release asset instead of GitHub's copy: add --bundle attestations.intoto.jsonl
+gunzip -c "ponytail-sec-$tag.tar.gz" | git get-tar-commit-id   # must print the release commit
 ```
 
 A per-project `.agents/skills/` directory is read by all these agents too — but
