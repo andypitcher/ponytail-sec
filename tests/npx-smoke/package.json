@@ -3,5 +3,8 @@
   "description": "Pinned skills CLI for tests/npx-install-smoke.sh (installed with npm ci --ignore-scripts)",
   "dependencies": {
     "skills": "1.9.1"
+  },
+  "overrides": {
+    "tar": "8.1.2"
   }
 }
