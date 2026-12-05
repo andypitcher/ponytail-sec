@@ -55,7 +55,7 @@ only `skills/<name>/`.
 skills/<name>/          loaded   SKILL.md + bash/jq scripts the skill runs
 agents/  commands/      loaded   read-only triage subagent, slash commands
 .claude-plugin/  plugin.json     manifests (Claude Code, Antigravity)
-examples/  assets/      docs     sample reports, logo
+docs/ examples/ assets/ docs     install, verify, how it works; sample reports, logo
 .github/                CI       workflows, skill-guard.py, Dependabot
 tests/                  CI/dev   test suites, run in a container
   Dockerfile                     test images, bases pinned by digest
@@ -67,7 +67,7 @@ tests/                  CI/dev   test suites, run in a container
 
 `tests/npx-smoke/package-lock.json` pins the third-party
 [`skills`](https://www.npmjs.com/package/skills) CLI, the tool behind the
-README's npx install, so CI can test that install the way users
+npx install in `docs/install.md`, so CI can test that install the way users
 run it. It is test-only: no skill uses it and no install ships it. A lockfile
 is the safe way to hold that dependency; without one, npm resolves version
 ranges to whatever is newest at build time. The controls:
