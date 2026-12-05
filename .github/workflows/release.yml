@@ -1,0 +1,164 @@
+name: Release
+
+# Pushing a vX.Y.Z tag creates a draft release with these files:
+#   ponytail-sec-<tag>.tar.gz              git archive of the tag
+#   SHA256SUMS                             sha256 of every file in the archive
+#   attestations.intoto.jsonl              SLSA v1 provenance for the above
+#                                          (also in the repo's GitHub attestations)
+# Edit the notes and publish the draft by hand. Releases are immutable: once
+# published, nothing can be added or changed, so the files go in first.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      dist-id: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - name: Validate tag
+        id: tag
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::bad tag: $TAG"; exit 1; }
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: refs/tags/${{ steps.tag.outputs.tag }}
+          fetch-depth: 0  # full history for the main check below
+          persist-credentials: false
+
+      # Sign only what reached main. The workflow runs from the tag's own copy,
+      # so this catches mistakes; the v* tag ruleset is the real control.
+      - name: Require the tag to be on main
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          git merge-base --is-ancestor HEAD origin/main \
+            || { echo "::error::$TAG is not on main"; exit 1; }
+
+      # git archive takes tracked files only: nothing untracked or generated.
+      - name: Archive
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          mkdir dist
+          git archive --format=tar.gz --prefix="ponytail-sec-$TAG/" \
+            -o "dist/ponytail-sec-$TAG.tar.gz" HEAD
+          git rev-parse HEAD
+          sha256sum "dist/ponytail-sec-$TAG.tar.gz"
+
+      # One line per file, paths relative to the repo root: users check a
+      # clone or a copied skills/<name>/ against it with sha256sum -c.
+      - name: Checksum every file
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          tar -xzf "dist/ponytail-sec-$TAG.tar.gz" -C "$RUNNER_TEMP"
+          (cd "$RUNNER_TEMP/ponytail-sec-$TAG" && find . -type f | sed 's#^\./##' | LC_ALL=C sort \
+            | xargs -d '\n' sha256sum) > dist/SHA256SUMS
+          wc -l dist/SHA256SUMS
+
+      - name: Upload archive
+        id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 5
+
+  # SLSA v1 provenance (GitHub artifact attestations) over the release files,
+  # in a job of its own: build never holds the OIDC token. Artifacts are
+  # fetched by the ID their producer uploaded, never by name, each into its
+  # own directory, so nothing can swap or overwrite them in between.
+  attest:
+    name: attest
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      id-token: write      # Sigstore keyless signing
+      attestations: write  # store it in the repo's attestations
+    outputs:
+      attestation-id: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - name: Download archive
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.dist-id }}
+          path: dist
+
+      - name: Attest
+        id: attest
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6  # v4.2.2
+        with:
+          subject-path: |
+            dist/*.tar.gz
+            dist/SHA256SUMS
+
+      # One JSON document per line, the name Scorecard looks for.
+      - name: Rename bundle
+        env:
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: |
+          mkdir attestation
+          jq -c . "$BUNDLE" > attestation/attestations.intoto.jsonl
+
+      - name: Upload attestation
+        id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: attestation
+          path: attestation/
+          if-no-files-found: error
+          retention-days: 5
+
+  # Same rule: by ID, one directory each, and only the files meant for the
+  # release. A re-run fails if the draft already exists:
+  # delete the draft first.
+  publish:
+    name: publish
+    needs: [build, attest]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write  # create the draft release
+    steps:
+      - name: Download archive
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.dist-id }}
+          path: dist
+
+      - name: Download attestation
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          artifact-ids: ${{ needs.attest.outputs.attestation-id }}
+          path: attestation
+
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.build.outputs.tag }}
+        run: |
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft \
+            --verify-tag --title "$TAG" --generate-notes \
+            "dist/ponytail-sec-$TAG.tar.gz" dist/SHA256SUMS \
+            attestation/attestations.intoto.jsonl
