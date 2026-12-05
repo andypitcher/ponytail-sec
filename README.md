@@ -144,20 +144,21 @@ that tag; it does **not** prove a skill is safe: still review it.
 
 ```bash
 tag=vX.Y.Z; base=https://github.com/andypitcher/ponytail-sec/releases/download/$tag
-curl -fsSLO "$base/SHA256SUMS"
-gh release verify-asset "$tag" SHA256SUMS -R andypitcher/ponytail-sec
+curl -fsSLO "$base/SHA256SUMS" &&
+gh release verify-asset "$tag" SHA256SUMS -R andypitcher/ponytail-sec &&
 gh attestation verify SHA256SUMS -R andypitcher/ponytail-sec \
-  --cert-identity "https://github.com/andypitcher/ponytail-sec/.github/workflows/release.yml@refs/tags/$tag"
+  --cert-identity "https://github.com/andypitcher/ponytail-sec/.github/workflows/release.yml@refs/tags/$tag" || { echo "RELEASE VERIFICATION FAILED: do not use"; exit 1; }
 # a copied skill, any time later: every file matches, none missing, none added
 dest=~/.cursor/skills   # the skills dir you copied into
 s=ponytail-sec sums=$PWD/SHA256SUMS
 (cd "$dest/$s" && sed -n "s#  skills/$s/#  #p" "$sums" | sha256sum -c --quiet) &&
+  [ -z "$(find "$dest/$s" ! -type d ! -type f -print -quit)" ] &&
   [ "$(find "$dest/$s" -type f | wc -l)" -eq "$(grep -c "  skills/$s/" "$sums")" ] &&
   echo "skill OK" || echo "SKILL MODIFIED: do not use"
 ```
 
 On macOS, use `shasum -a 256 -c --quiet` for `sha256sum -c --quiet`. The tarball checks the
-same way: `gh release verify-asset "$tag" "ponytail-sec-$tag.tar.gz"`.
+same way: `gh release verify-asset "$tag" "ponytail-sec-$tag.tar.gz" -R andypitcher/ponytail-sec`.
 
 A per-project `.agents/skills/` directory is read by all these agents too — but
 **a hostile repo under audit can ship its own `.agents/skills/ponytail-sec/`**.
