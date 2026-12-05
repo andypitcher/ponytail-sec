@@ -25,8 +25,10 @@ gh attestation verify SHA256SUMS -R andypitcher/ponytail-sec \
   && echo "release OK" || echo "RELEASE VERIFICATION FAILED: do not use"
 ```
 
-Then check a copied skill, at install or any time later: every file matches,
-none is missing, and nothing was added (symlinks included).
+Continue only if the previous block printed `release OK`; otherwise stop and do
+not use `SHA256SUMS` or the installed skills. Then check a copied skill, at install
+or any time later: every file matches, none is missing, and nothing was added
+(symlinks included).
 
 ```bash
 dest=~/.cursor/skills   # the skills dir you copied into

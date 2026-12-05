@@ -99,8 +99,9 @@ this dep safe", "audit the project", "triage these findings". Install `ponytail-
 
 ## Safe by design
 
-It lists findings and fixes nothing: no hooks, no MCP servers, nothing runs on
-install. Findings are static reads, so when one isn't fully validated, it tells
+It lists findings and fixes nothing: no hooks, no MCP servers, no bundled
+install-time code. The optional `npx` installer does run third-party code.
+Findings are static reads, so when one isn't fully validated, it tells
 you to prove it at runtime first. What it reads, writes, runs and fetches, and a
 copy-paste least-privilege `.claude/settings.json`, are in
 [SECURITY.md](SECURITY.md#data-flow).
