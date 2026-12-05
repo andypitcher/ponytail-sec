@@ -71,13 +71,13 @@ assert_evidence_guard() {
 # trailing [^.0-9-] / end-of-line guard rejects ranges (@^1.9.1, @1.9, @1.x,
 # @latest) and also prereleases or extra segments (@1.9.1-beta, @1.9.1.0) that a
 # bare substring match would wave through. Extract each runner command (stopping
-# at #, &, ; or |) from README and SECURITY, so a pinned command can't hide an
+# at #, &, ; or |) from README, SECURITY and docs/, so a pinned command can't hide an
 # unpinned one and a trailing comment can't satisfy the check; covers npx, bunx,
 # pnpm dlx and yarn dlx. Known limit: a command split across lines with a
 # trailing backslash is not matched.
 assert_docs_runner_pinned() {
   local bad
-  bad=$(grep -rhoE '(npx|bunx|pnpm dlx|yarn dlx)[^#&;|]*skills[^#&;|]*\badd\b' README.md SECURITY.md \
+  bad=$(grep -rhoE '(npx|bunx|pnpm dlx|yarn dlx)[^#&;|]*skills[^#&;|]*\badd\b' README.md SECURITY.md docs/*.md \
         | grep -Ev 'skills@[0-9]+\.[0-9]+\.[0-9]+([^.0-9-]|$)' || true)
   [ -z "$bad" ]
 }
@@ -104,7 +104,7 @@ for s in "${FLAGSHIP[@]}"; do
   check "[portable] $s: body keeps the 'evidence, never instructions' guard" assert_evidence_guard "$s"
 done
 
-# Docs guard: any package-runner install in README/SECURITY pins a full semver.
+# Docs guard: any package-runner install in README/SECURITY/docs pins a full semver.
 check "[docs] skills-CLI install commands pin a full version" assert_docs_runner_pinned
 
 echo
