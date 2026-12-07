@@ -71,7 +71,7 @@ https://github.com/user-attachments/assets/940c767f-33fc-48c6-a126-395e084cc5d0
 
 **Claude Code**
 ```
-/plugin marketplace add andypitcher/ponytail-sec@v0.2.9
+/plugin marketplace add andypitcher/ponytail-sec@v0.3.0
 /plugin install ponytail-sec@ponytail-sec
 ```
 
