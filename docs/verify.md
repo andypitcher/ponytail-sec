@@ -2,13 +2,15 @@
 
 Every release is immutable: once published, its tag and files can't change, and
 GitHub signs a release attestation. To check that a clone (`$d` in
-[install.md](install.md)) is that release, compare the tag the attestation
-names with the tag in the clone:
+[install.md](install.md)) is that release, check that the tag the attestation
+names is the tag in the clone:
 
+<!-- smoke: tag OK -->
 ```bash
 tag=v0.2.9
-gh release verify "$tag" -R andypitcher/ponytail-sec   # prints the tag's sha1
-git -C "$d" rev-parse "refs/tags/$tag"                 # must print the same sha1
+gh release verify "$tag" -R andypitcher/ponytail-sec |
+  grep -x "Resolved tag $tag to sha1:$(git -C "$d" rev-parse "refs/tags/$tag")" &&
+  echo "tag OK" || echo "TAG MISMATCH: do not use"
 ```
 
 Releases published after v0.2.9 also carry files built and attested by this
@@ -16,6 +18,7 @@ repository's `release.yml`: the tarball, `SHA256SUMS` (every file of the
 release) and SLSA provenance. This proves the files are the ones CI built from
 that tag; it does **not** prove a skill is safe: still review it.
 
+<!-- smoke: release OK -->
 ```bash
 tag=vX.Y.Z; base=https://github.com/andypitcher/ponytail-sec/releases/download/$tag
 curl -fsSLO "$base/SHA256SUMS" &&
@@ -30,6 +33,7 @@ not use `SHA256SUMS` or the installed skills. Then check a copied skill, at inst
 or any time later: every file matches, none is missing, and nothing was added
 (symlinks included).
 
+<!-- smoke: skill OK -->
 ```bash
 dest=~/.cursor/skills   # the skills dir you copied into
 s=ponytail-sec sums=$PWD/SHA256SUMS

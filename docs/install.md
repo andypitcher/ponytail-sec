@@ -36,9 +36,10 @@ inside the repo you're auditing), pin to a release, verify its commit, review th
 files, then copy them into your **per-user** skills directory — nothing runs on
 your machine and the skills never live inside an untrusted repo:
 
+<!-- smoke: commit OK -->
 ```bash
 # clone the release tag into a fresh scratch dir, then check it is the v0.2.9 commit
-d=$(mktemp -d)
+d=$(mktemp -d)   # or $(mktemp -d "$PWD/ponytail-sec.XXXXXX"), never inside the repo you audit
 git clone --depth 1 --branch v0.2.9 https://github.com/andypitcher/ponytail-sec "$d"
 [ "$(git -C "$d" rev-parse HEAD)" = 95c968d62791a93f65110f4ab7444b00f74889db ] \
   && echo "commit OK" || echo "COMMIT MISMATCH: do not install"
@@ -47,6 +48,7 @@ git clone --depth 1 --branch v0.2.9 https://github.com/andypitcher/ponytail-sec 
 Continue only if it printed `commit OK`. Then replace (never merge into) any
 existing copy in your per-user skills directory:
 
+<!-- smoke -->
 ```bash
 dest=~/.cursor/skills   # Codex CLI: ~/.agents/skills · Gemini CLI: ~/.gemini/skills · GitHub Copilot: ~/.copilot/skills
 mkdir -p "$dest"
