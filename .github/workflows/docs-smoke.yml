@@ -21,63 +21,6 @@ concurrency:
 
 jobs:
   docs-smoke:
-    name: Docs smoke (${{ matrix.os }}, ${{ matrix.shell }})
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-latest
-            shell: bash
-          - os: macos-latest
-            shell: zsh
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          persist-credentials: false
-
-      # Not in the tools image: the commands need the network, gh and, on
-      # macOS, the shell users actually paste into.
-      - name: Run the documented commands
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SHELL_UNDER_TEST: ${{ matrix.shell }}
-        run: bash tests/docs-smoke.sh "$SHELL_UNDER_TEST"
-[apitcher@lima-rocky ponytail-sec]$ fg
-claude --model claude-opus-5-5
-
-Claude Code is suspended. Run `fg` to bring it back.
-To undo typing, press ctrl+_.
-
-[1]+  Stopped                 claude --model claude-opus-5-5
-[apitcher@lima-rocky ponytail-sec]$ cat .github/workflows/docs-smoke.yml
-name: Docs smoke
-
-# Runs the install and verify commands from docs/ as a user would, against the
-# published release (tests/docs-smoke.sh), so a moved tag, a stale commit SHA
-# or a broken command fails here before a user copies it. Weekly as well,
-# because a release can change without a commit here.
-
-on:
-  push:
-    branches: ["main"]
-  pull_request:
-  schedule:
-    - cron: "23 5 * * 1"
-  workflow_dispatch:
-
-permissions: {}
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
-jobs:
-  docs-smoke:
     name: Docs smoke
     runs-on: ubuntu-latest
     timeout-minutes: 10
