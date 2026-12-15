@@ -96,9 +96,9 @@ If Docker is unavailable, run the suites directly as a fallback (use `python3
 
 ### Release gates CI enforces
 
-- **Manifest versions must match.** `.claude-plugin/plugin.json` and
-  `plugin.json` must carry the same `version`; the `Lint` workflow fails
-  otherwise. Claude Code only ships an update when its version string changes.
+- **Manifests must be identical.** `.claude-plugin/plugin.json` and
+  `plugin.json` must have the same content (formatting aside); the `Lint`
+  workflow fails otherwise. Claude Code only ships an update when its version string changes.
 - **README must pin the release.** `README.md` must contain
   `andypitcher/ponytail-sec@v<version>`; the same job fails if it doesn't.
 - **Findings schema.** Persisted `findings.json` must be `schema_version: 3`

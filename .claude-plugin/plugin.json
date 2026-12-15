@@ -9,5 +9,5 @@
   "license": "MIT",
   "homepage": "https://ponytail-sec.dev",
   "repository": "https://github.com/andypitcher/ponytail-sec",
-  "keywords": ["security", "hardening", "vulnerability", "cve", "owasp", "kubernetes", "rbac", "supply-chain"]
+  "keywords": ["security", "hardening", "audit", "code-review", "vulnerability", "cve", "owasp", "kubernetes", "dockerfile", "rbac", "supply-chain"]
 }
