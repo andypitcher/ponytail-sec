@@ -26,17 +26,36 @@
 
 ---
 
-Laser-focused security review. Instead of flooding you with findings, it hunts
-the one dropped capability, the one `readOnlyRootFilesystem: true`, the one
-narrowed RBAC verb that kills a link in the attack chain. Butterfly effect
-for defense: tiny diffs, outsized reduction in attacker leverage.
+A laser-focused security engineer sitting next to you while you code. It keeps
+your attack surface small: less code, fewer dependencies, tighter controls, and
+the one fix that breaks the attack chain.
 
-A plugin for Claude Code and Antigravity CLI, and a set of skills for Cursor,
+Instead of flooding you with findings, it hunts the one change that matters:
+the dead endpoint, the dependency you don't need, the dropped capability that
+kills a link in the attack chain. Hardening is ranked by efficacy, not by
+checklist: a control earns its place only if it blocks a real attack path.
+Butterfly effect for defense: tiny diffs, outsized reduction in attacker
+leverage.
+
+It reviews your current diff, audits the whole repo, and triages findings with
+your project's context. It reports and proposes fixes; it never edits your code.
+
+Works as a plugin for Claude Code and Antigravity CLI, and as skills for Cursor,
 Codex CLI, Gemini CLI, GitHub Copilot and other agents.
 
-Same dependency lens as [ponytail](https://github.com/DietrichGebert/ponytail):
-"Do I actually need this dep?" Fewer dependencies = smaller supply-chain
-attack surface. Prefer remove over keep.
+## Every review asks three questions
+
+Code that doesn't exist can't be attacked, so deleting comes first.
+
+1. **Code: does this code need to exist?** Dead code and unused abstractions
+   are attack surface.
+2. **Dependencies: does this dependency need to exist?** Fewer dependencies,
+   fewer ways in for a supply-chain attack.
+3. **Security findings: which one change breaks the kill chain?** The smallest
+   fix that closes an attack path wins. This pass walks the kill chain:
+   trust → authz → exec → data.
+
+Details in [How it works](docs/how-it-works.md).
 
 ## Before / After
 
@@ -120,8 +139,9 @@ the [Code of Conduct](CODE_OF_CONDUCT.md).
 Report vulnerabilities privately, as described in [SECURITY.md](SECURITY.md).
 
 Created and maintained by [Andy Pitcher](https://github.com/andypitcher).
-Inspired by [ponytail](https://github.com/DietrichGebert/ponytail): same voice,
-security lens.
+Inspired by [Ponytail](https://github.com/DietrichGebert/ponytail): same voice,
+security lens. ponytail-sec is an independent project, not made, maintained or
+endorsed by Ponytail.
 
 ## License
 
