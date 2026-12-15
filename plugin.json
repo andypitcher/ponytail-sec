@@ -12,8 +12,13 @@
     "keywords": [
         "security",
         "hardening",
+        "audit",
+        "code-review",
+        "vulnerability",
+        "cve",
         "owasp",
         "kubernetes",
+        "dockerfile",
         "rbac",
         "supply-chain"
     ]

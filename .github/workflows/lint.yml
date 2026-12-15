@@ -31,18 +31,17 @@ jobs:
           persist-credentials: false
 
       # Claude Code reads .claude-plugin/plugin.json and Antigravity reads plugin.json.
+      # They must be identical (formatting aside).
       # Claude Code only delivers an update when its version string changes.
-      - name: Compare manifest versions and the README pin
+      - name: Compare manifests and the README pin
         run: |
           set -euo pipefail
-          claude=$(jq -r '.version' .claude-plugin/plugin.json)
-          antigravity=$(jq -r '.version' plugin.json)
-          echo "Claude Code manifest: $claude"
-          echo "Antigravity manifest: $antigravity"
-          if [ "$claude" != "$antigravity" ]; then
-            echo "ERROR: manifest versions differ: .claude-plugin/plugin.json=$claude plugin.json=$antigravity"
+          if ! diff <(jq -S . .claude-plugin/plugin.json) <(jq -S . plugin.json); then
+            echo "ERROR: .claude-plugin/plugin.json and plugin.json differ."
             exit 1
           fi
+          claude=$(jq -r '.version' .claude-plugin/plugin.json)
+          echo "Manifest version: $claude"
           if ! grep -qF "andypitcher/ponytail-sec@v$claude" README.md; then
             echo "ERROR: README.md must pin the current release as andypitcher/ponytail-sec@v$claude."
             exit 1
