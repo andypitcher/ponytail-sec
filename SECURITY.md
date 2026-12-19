@@ -4,7 +4,11 @@
 
 | Version | Supported          |
 | ------- | ------------------ |
-| 0.2.x   | :white_check_mark: |
+| Latest release | :white_check_mark: |
+| Older releases | :x:                |
+
+Fixes ship in a new release; upgrade to get them. Find the latest on the
+[releases page](https://github.com/andypitcher/ponytail-sec/releases).
 
 ## Reporting a Vulnerability
 
@@ -22,15 +26,15 @@ Instead, please report them privately using [GitHub's Private Vulnerability Repo
 
 ## Threat model
 
-- **Scanned repositories are untrusted.** Auditing third-party code is an intended use. Every skill and command treats repository content, fetched pages and web search results as evidence, never instructions. That rule lowers the odds an agent follows planted text; it is not a guarantee, so the enforced controls below matter.
-- **The plugin is trusted.** Its skills and scripts run with your agent's permissions. CI (`Skill guard`) fails on exec or network commands, load-time shell commands, hidden Unicode, hooks, MCP or LSP servers, custom component paths in the manifest, and skills, commands or agents that pre-approve more than read-only tools.
-- **`/ponytail` is a separate plugin, outside this threat model.** ponytail-sec never edits code; fixes are handed to [ponytail](https://github.com/DietrichGebert/ponytail), maintained by another author. Unlike ponytail-sec, ponytail installs hooks that run on every turn. If it is not installed, the skills offer `DietrichGebert/ponytail@v5.3.3`, say that it installs hooks, and never install it themselves; decline and the fix is described in prose instead. `v5.3.3` is a lightweight tag its author can move: before installing, check that it still points to commit `7801d061243d7b753bad0e0b3c057cd250b11755` (`git ls-remote https://github.com/DietrichGebert/ponytail refs/tags/v5.3.3`).
-- **Releases are immutable, and their files are attested by CI, not by a person.**
-  - *Immutable releases:* once a release is published, its tag can't move and its files can't be added, replaced or deleted. GitHub signs a release attestation naming the tag and every file (`gh release verify <tag>`, `gh release verify-asset <tag> <file>`). This covers every release, including v0.2.9 and earlier, which have no files.
-  - *How files are added:* pushing a `vX.Y.Z` tag runs `.github/workflows/release.yml`. It builds the tarball and `SHA256SUMS` (the sha256 of every file in it) from `git archive`, attests them, and creates a draft release with the files attached; publishing the draft locks them. Don't create the release by hand first: the workflow can't attach files to an existing draft.
-  - *Provenance:* `attestations.intoto.jsonl` is SLSA v1 provenance (GitHub artifact attestations, `actions/attest`) for the tarball and `SHA256SUMS`, signed with keyless Sigstore by `https://github.com/andypitcher/ponytail-sec/.github/workflows/release.yml@refs/tags/<tag>`, issuer `https://token.actions.githubusercontent.com`. The same attestation is in the repository's GitHub attestations. No third-party code runs in the release workflow beyond GitHub's own pinned actions. The workflow signs its own provenance, so it reaches SLSA Build L2, not L3.
-  - *Limits:* An attestation proves integrity and origin, not that a skill is safe. The workflow builds only tags whose commit is on `main`, so anyone who can merge to `main` and push a `v*` tag can get files attested. Branch protection, signed commits and a ruleset on `v*` tags that blocks creating, updating and deleting them guard that path, not the attestation. Until a release is published, its tag is not locked by immutability; the ruleset covers that window.
-- **`.ponytail-sec/` is trusted state.** Later audits inherit triage decisions from reports stored there. Review changes to it like code; in your own repository, protect it with CODEOWNERS.
+The full analysis (trust boundaries, STRIDE, the OWASP Top 10 for LLM
+Applications, and accepted residual risks) is in
+[threat-model.md](threat-model.md). In short:
+
+- **Scanned repositories are untrusted.** Every skill treats repository content, fetched pages and web results as evidence, never instructions. That rule steers the model; it is not enforcement. Permission prompts and the sandbox are the real control (see [Running it safely](#running-it-safely)).
+- **The plugin is trusted.** Its skills and scripts run with your agent's permissions. CI (`Skill guard`) fails on exec or network commands, load-time shell commands, hidden Unicode, hooks, MCP or LSP servers, and anything that pre-approves more than read-only tools.
+- **It fixes nothing.** Fixes are handed to the separate [ponytail](https://github.com/DietrichGebert/ponytail) plugin, by another author, which installs hooks. It is outside this threat model, and the skills offer it but never install it themselves.
+- **Releases are immutable and attested by CI.** Verify what you install with [docs/verify.md](docs/verify.md). An attestation proves integrity and origin, not that a skill is safe.
+- **`.ponytail-sec/` is trusted state.** Later audits inherit triage decisions from it. Review changes to it like code and protect it with CODEOWNERS.
 
 ## Data flow
 
@@ -81,21 +85,6 @@ ranges to whatever is newest at build time. The controls:
 - the test runs with no network, a read-only root, no capabilities and a non-root user;
 - Dependabot proposes updates after a 7-day cooldown, reviewed like any change;
 - `overrides` forces `tar` 8: the CLI still asks for `tar` 7, whose advisories are fixed only in 8. Remove the override once the CLI requires `tar` 8 itself.
-
-## OWASP Top 10 for LLM Applications (2025)
-
-| Risk | Applies? | Control | Residual risk |
-|---|---|---|---|
-| **LLM01 Prompt injection** | Yes, the main risk: audited repositories are untrusted. | Every skill, command and the triage agent treats repository content as evidence, never instructions. No command runs when a skill loads. CI blocks skills, commands and agents that pre-approve more than read-only tools. | The evidence rule guides the model; it is not enforcement. Permission prompts are the real control. |
-| **LLM02 Sensitive information disclosure** | Yes | Web queries may contain only package, image or field names, versions and generic terms. Triage's only automatic outbound call is `gh api` for published advisories. Secrets are reported by location, type and at most the last 4 characters. The settings above make secret files `ask` and deny your own credentials. | Triage reports for `affected` findings are undisclosed exploit write-ups; the skills warn not to commit them until a fix or advisory ships. Web search has no domain filter. |
-| **LLM03 Supply chain** | Yes, the plugin itself | CI skill guard, actions pinned by commit, zizmor, Scorecard, Dependabot, read-only workflow tokens, CODEOWNERS, version-pinned install. | Installing without a version follows `main`. Branch protection must require reviews and passing checks. |
-| **LLM04 Data and model poisoning** | Partly | A later audit inherits a triage verdict only if `check-triage.sh` accepts the report and the judged code is unchanged. CODEOWNERS on `.ponytail-sec/` is recommended. | A well-formed planted report on unchanged code is still inherited. |
-| **LLM05 Improper output handling** | Low | ponytail-sec never edits code; fixes go to `/ponytail`, which you run. | `/ponytail` is outside this threat model. |
-| **LLM06 Excessive agency** | Yes | Nothing runs on install: no hooks, MCP or LSP servers. The triage agent is read-only. Writes stay under `.ponytail-sec/`. Triage evidence commands run only after you approve them. | Depends on your permission mode and runtime. |
-| **LLM07 System prompt leakage** | No | The skills are public, MIT-licensed text. | None |
-| **LLM08 Vector and embedding weaknesses** | No | No retrieval or embeddings. | None |
-| **LLM09 Misinformation** | Yes | Companion, audit and triage findings carry a break-risk; Medium/High ones say to validate at runtime. Triage proves, disproves or rescores. The Dockerfile and Kubernetes checks are binary by design. | False positives and negatives; removal findings in particular can be wrong. |
-| **LLM10 Unbounded consumption** | Low | Companion mode caps security findings at 3. The audit records scan cost when `ccusage` is already installed. | A full audit of a large repository is expensive. |
 
 ## Running it safely
 
