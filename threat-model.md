@@ -34,6 +34,7 @@ Because ponytail-sec operates within an autonomous or semi-autonomous LLM agent 
   - `skills/ponytail-sec-triage/scripts/check-triage.sh`
   - `skills/ponytail-sec-triage/scripts/build-index.sh`
   - `skills/ponytail-sec-triage/scripts/shell-summary.sh`
+- PR Reviewer Agentic Workflow: `workflows/ponytail-sec-reviewer.md`, installed into other repositories with `gh aw add` and run by GitHub Agentic Workflows with Copilot (`docs/agentic-workflow.md`)
 - CI Security Enforcement: `.github/scripts/skill-guard.py`, `.github/scripts/skill-guard-allow.txt`, `.github/workflows/skill-guard.yml`
 - Release Integrity Verification: immutable GitHub releases, `release.yml` attestations and `SHA256SUMS`, plus release and installed-skill verification documented in `docs/verify.md`
 - Local Audit Persistence Store: `.ponytail-sec/audit-*/` and `.ponytail-sec/triage-*/` directories holding `findings.json`, `meta.json`, and triage reports
@@ -220,6 +221,7 @@ Recommended containment when executing audits in headless or CI runner environme
 - Standalone execution mode without interactive triage subagents.
 - Artifact preservation: Persist `.ponytail-sec/` with SHA-256 integrity checksum logs.
 - Failure criteria: Pipeline fails (exit 1) on unvalidated state tampering or broken schema.
+- GitHub Agentic Workflow (`workflows/ponytail-sec-reviewer.md`): the agent and detection jobs hold read-only tokens plus `copilot-requests: write`; only gh-aw's safe-outputs job writes, limited to 3 inline comments and 1 `COMMENT` or `REQUEST_CHANGES` review (never `APPROVE`). The skill is pinned to a release tag that `gh aw compile` resolves to a commit SHA, egress is limited to pinned package-metadata APIs (no fetch-through proxies) by the gh-aw firewall, fork PRs don't trigger it, deduplication trusts only the workflow's own bot comments, `reopened` can't re-roll a review, the PR branch is never checked out (`checkout: false`, so a PR can't plant agent instruction files), the model and cost caps are fixed in the file, and threat detection fails closed (`continue-on-error: false`). `tests/workflow-test.sh` rejects changes that widen any of these.
 
 ---
 
@@ -229,6 +231,7 @@ The integrity of these security controls is enforced deterministically by automa
 - **CI Skill Guard (`.github/scripts/skill-guard.py`)**: Runs on every pull request and push. Verifies prompt surface, blocks non-read-only tool pre-approvals, detects backtick shell execution patterns, rejects symlinks and submodules, and scans for bidirectional or invisible Unicode categories.
 - **Skill Guard Test Suite (`tests/skill-guard-test.sh`)**: 26 automated regression test cases validating detection of hidden attack vectors.
 - **Scripts Test Suite (`tests/scripts-test.sh`)**: 222 automated regression test cases validating path confinement, ancestry checks, hash validation, frontmatter schemas, and anti-symlink defenses across all helper scripts.
+- **Workflow Posture Test (`tests/workflow-test.sh`)**: Fails when the shipped agentic workflow gains write permissions, shell or editor tools, untrusted triggers, wildcard egress, unpinned imports, wider safe outputs, or fail-open threat detection, or when its skill pin drifts from the release version.
 - **Release verification (`docs/verify.md`)**: Documents release/tag verification, GitHub verification of the `SHA256SUMS` asset and its attestation from the expected release workflow identity, and checksum plus file-set checks for copied skills. A successful verification does not establish that the reviewed source or skill behavior is safe.
 
 ---

@@ -41,12 +41,15 @@ Instead, please report them privately using [GitHub's Private Vulnerability Repo
 | **Writes** | `/ponytail-sec-audit` and `/ponytail-sec-triage` write only under `.ponytail-sec/`. `/ponytail-sec` and the Dockerfile and Kubernetes checks write nothing. |
 | **Runs** | Nothing when a skill loads. Audit: its bundled `previous-scan.sh` and `triage-dir.sh`, and the triage skill's `find-scan.sh` and `check-triage.sh` (to validate earlier triage reports; only from an install outside the audited repo), `git`, `jq`, `date`, `mkdir`, `mktemp`, `sha256sum`/`shasum`, and `ccusage --offline` only if already installed. Triage: its bundled bash + jq scripts, `gh api` for published advisories only if `gh` is already installed, and evidence commands only after you approve them. Nothing is installed or fetched-and-run. |
 | **Network** | Dependency lookups in Pass 2 (package name, version and generic terms only, on registry, deps.dev, OpenSSF Scorecard and source-host pages) and, in triage, the repository's published advisories via `gh`. Repository content, file contents, environment variables and secrets are never sent. |
+| **PR reviewer workflow** | Optional, only if you install `workflows/ponytail-sec-reviewer.md` with `gh aw add`. In your CI, inside the gh-aw sandbox, the PR diff, title, body and review comments go to the Copilot model through GitHub; dependency lookups go only to deps.dev, OpenSSF Scorecard, npm and PyPI. The agent holds read-only tokens and never checks out the PR; it can post only 3 inline comments and 1 review, and never approves. Details: [docs/agentic-workflow.md](docs/agentic-workflow.md). |
 
 ## What's in the repository
 
 The skills have no dependencies. Everything outside `skills/`, `agents/`,
-`commands/` and the two manifests is tooling for this repository, and none of
-it runs on an install. The Claude Code and Antigravity plugin installs copy the
+`commands/`, `workflows/` and the two manifests is tooling for this
+repository, and none of it runs on an install. `workflows/` never runs here or
+on a plugin install; it runs only in a repository that installs it with
+`gh aw add`. The Claude Code and Antigravity plugin installs copy the
 whole repository into the agent's plugin cache, but only the parts marked
 *loaded* are read by the agent; the npx install and the manual install copy
 only `skills/<name>/`.
@@ -54,6 +57,7 @@ only `skills/<name>/`.
 ```text
 skills/<name>/          loaded   SKILL.md + bash/jq scripts the skill runs
 agents/  commands/      loaded   read-only triage subagent, slash commands
+workflows/              opt-in   gh-aw PR reviewer; runs only in repos that install it
 .claude-plugin/  plugin.json     manifests (Claude Code, Antigravity)
 docs/ examples/ assets/ docs     install, verify, how it works; sample reports, logo
 .github/                CI       workflows, skill-guard.py, Dependabot
