@@ -10,4 +10,5 @@ run shellcheck skills/*/scripts/*.sh tests/*.sh
 run bash tests/scripts-test.sh
 run bash tests/skill-guard-test.sh
 run bash tests/skills-compat-test.sh
+run bash tests/workflow-test.sh
 exit "$s"

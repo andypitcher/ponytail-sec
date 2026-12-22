@@ -59,6 +59,7 @@ skills/                one dir per skill, each with SKILL.md (frontmatter: name,
   dockerfile/            binary Dockerfile hardening gate
   k8s-securitycontext/   binary Kubernetes securityContext gate
 commands/              *.toml slash-command definitions
+workflows/             ponytail-sec-reviewer.md (gh-aw PR reviewer; inert here, installed with gh aw add)
 agents/                ponytail-sec-triage.md (read-only triage subagent)
 .github/scripts/       skill-guard.py + skill-guard-allow.txt (prompt-surface guard)
 .github/workflows/     lint, plugin-security, scorecard, skill-guard
@@ -81,7 +82,8 @@ bash tests/in-container.sh --npx  # npx skills install smoke test
 
 `tests/in-container.sh` runs `tests/run-all.sh`, which is the authoritative list:
 `skill-guard.py`, `shellcheck skills/*/scripts/*.sh tests/*.sh`,
-`scripts-test.sh`, `skill-guard-test.sh`, and `skills-compat-test.sh`.
+`scripts-test.sh`, `skill-guard-test.sh`, `skills-compat-test.sh`, and
+`workflow-test.sh`.
 
 Plugin manifests are validated in CI and you can run the same checks locally:
 
@@ -101,6 +103,12 @@ If Docker is unavailable, run the suites directly as a fallback (use `python3
   workflow fails otherwise. Claude Code only ships an update when its version string changes.
 - **README must pin the release.** `README.md` must contain
   `andypitcher/ponytail-sec@v<version>`; the same job fails if it doesn't.
+- **Workflow pins the release.** `workflows/ponytail-sec-reviewer.md` must pin
+  the skill at `@v<version>` and `docs/agentic-workflow.md` and `README.md` must install
+  `ponytail-sec-reviewer@v<version>`; `tests/workflow-test.sh` fails otherwise,
+  and on any change that widens the workflow's permissions, tools, triggers,
+  network or outputs, re-enables the PR checkout, or drops the
+  model or cost caps.
 - **Findings schema.** Persisted `findings.json` must be `schema_version: 3`
   with typed buckets `code`, `dependency`, `security`; `Lint` validates it.
 
