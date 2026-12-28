@@ -4,7 +4,7 @@
 # Alpine drops old builds, so pin them only if a rebuild ever breaks a check.
 
 # tools: skill guard, shellcheck and the offline test suites.
-FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS tools
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS tools
 # GNU userland so tests behave as on the Ubuntu runners, not busybox.
 RUN apk add --no-cache bash coreutils findutils gawk git grep jq python3 sed shellcheck tar \
  && adduser -D -u 10001 tester
