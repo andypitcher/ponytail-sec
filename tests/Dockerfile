@@ -11,7 +11,7 @@ RUN apk add --no-cache bash coreutils findutils gawk git grep jq python3 sed she
 USER 10001
 
 # npx: the pinned skills CLI for tests/npx-install-smoke.sh.
-FROM node:24-alpine3.24@sha256:0a86784c21bbebb1d901d01fcfb06659da580c0d7e81a712d93e4fa2fb3a89f0 AS npx
+FROM node:26-alpine3.24@sha256:dd6f241b9c59c6b93629e3b597f4581a834bce342b9834a68cd6cb264abe113f AS npx
 RUN apk add --no-cache bash git \
  && adduser -D -u 10001 tester
 WORKDIR /opt/npx-smoke
