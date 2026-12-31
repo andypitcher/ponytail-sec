@@ -155,10 +155,17 @@ license: MIT
   secrets in a URL, query, or search.
 
   - Does stdlib or the platform already do this? → **remove**.
-  - Solo maintainer, low OpenSSF Scorecard, stale commits, no security policy? → **fork or vendor** and flag the risk.
-  - Brings more than it costs, healthy upstream? → **keep, pin immutably**:
-    exact version + lockfile for package deps, commit hash for VCS deps, digest
-    for container images.
+  - Individual maintainer **and** stale or low OpenSSF Scorecard, or an archived
+    repo? → **fork or vendor** and flag the risk. One weak signal alone is not
+    enough.
+  - Company, foundation or org with several active contributors and a release
+    history, or otherwise brings more than it costs? → **keep, pin
+    immutably**, even with a low Scorecard `Maintained` score: it measures
+    recent commits, and stable, low-churn projects score 0. A security policy
+    supports this verdict but is not enough on its own.
+  - Pin immutably: exact version + lockfile for package deps, full commit SHA
+    for VCS deps and GitHub Actions, digest for container images. A mutable tag
+    or branch is fixed by pinning, never by vendoring.
 
   Prefer: remove > stdlib > vendor/fork > immutable pin > keep floating.
 
@@ -338,6 +345,9 @@ license: MIT
   - `Medium` — closes a real path, but one that needs a precondition, or the
     fix is more than a default flip.
   - `Low` — defence-in-depth; the paths it closes are largely closed elsewhere.
+
+  Pinning mutable or external code that runs where signing keys, OIDC tokens
+  or cluster-admin are available is `High`: one pin closes that execution path.
 
   **Categorical, deliberately.** There is no `efficacy_score` and must not be
   one. A decimal next to a CVSS decimal reads as commensurable, and the whole

@@ -64,8 +64,10 @@ Stage 4 · Data       If they're in, what do they reach?
 
 **`/ponytail-sec`** gives one verdict, nothing in between:
 `Locked down. Ship.` or `Ship blocked on [dep|security]. Fix before merging.`
-It blocks when a dependency should be removed, vendored or forked, or when a
-finding is in Stage 1.
+It blocks when a dependency should be removed, vendored or forked, on any
+vulnerability or secret, on hardening rated Efficacy High or Medium, and on an
+unpinned dependency that runs where signing keys, OIDC tokens or cluster-admin
+are available.
 
 **`/ponytail-sec-audit`** closes with two paragraphs. First the blast radius:
 what the top findings let an attacker do, and which other controls already
