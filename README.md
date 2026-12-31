@@ -104,6 +104,14 @@ copy the skills into your per-user skills directory, as described in
 [docs/install.md](docs/install.md). It also covers `npx` and its trade-off.
 To check what you installed, see [docs/verify.md](docs/verify.md).
 
+**Pull request reviews (GitHub Agentic Workflows + Copilot)**
+```bash
+gh aw add andypitcher/ponytail-sec/ponytail-sec-reviewer@v0.3.0
+```
+Posts one read-only security review per PR. Read
+[docs/agentic-workflow.md](docs/agentic-workflow.md) and review the generated
+files before you merge them.
+
 ## Usage
 
 | Command | What it does | Examples |
@@ -129,6 +137,7 @@ copy-paste least-privilege `.claude/settings.json`, are in
 
 - [Install](docs/install.md): every agent, pinned and verified
 - [Verify a release](docs/verify.md): attestations and checksums
+- [PR reviewer workflow](docs/agentic-workflow.md): run ponytail-sec on every pull request with GitHub Agentic Workflows and Copilot
 - [How it works](docs/how-it-works.md): the three passes, the kill-chain stages, how each command ends
 - [Security](SECURITY.md): threat model, data flow, safe configuration
 

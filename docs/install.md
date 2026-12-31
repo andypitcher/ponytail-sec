@@ -68,6 +68,11 @@ If you use the project directory, create it fresh (`rm -rf
 audit won't reuse earlier triage decisions from a project-directory install.
 For untrusted code, prefer the per-user path above.
 
+## Pull request reviews (GitHub Agentic Workflows)
+
+To review every pull request in CI with GitHub Copilot, install the
+`ponytail-sec-reviewer` workflow: see [agentic-workflow.md](agentic-workflow.md).
+
 ## Quick install with npx (any agent)
 
 > ⚠️ **Trade-off:** `npx` downloads and runs the third-party
